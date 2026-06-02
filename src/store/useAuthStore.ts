@@ -1,25 +1,24 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
-import { MOCK_USERS } from "../utils/mockData";
 
-// Definimos las interfaces para aprovechar TypeScript
 export interface User {
-  id: string;
+  mongoId: string;
+  sqlId: string;
   name: string;
   email: string;
-  password?: string;
+  balance: number;
+  type: string;
+  accessToken: string;
   isAdmin: boolean;
   predictions: Record<number, { home: number | ""; away: number | "" }>;
 }
 
 interface AuthState {
-  users: User[];
   currentUser: User | null;
   login: (user: User) => void;
-  register: (newUser: User) => void;
   logout: () => void;
+  // 1. Agregamos la firma de la función al contrato del store
   updateUserPredictions: (
-    userId: string,
     matchId: number,
     field: "home" | "away",
     value: number | "",
@@ -29,47 +28,42 @@ interface AuthState {
 export const useAuthStore = create<AuthState>()(
   persist(
     (set) => ({
-      // Estado inicial
-      users: MOCK_USERS,
       currentUser: null,
 
-      // Acciones
       login: (user) => set({ currentUser: user }),
-
-      register: (newUser) =>
-        set((state) => ({
-          users: [...state.users, newUser],
-          currentUser: newUser,
-        })),
 
       logout: () => set({ currentUser: null }),
 
-      // Lógica para actualizar las predicciones del usuario activo
-      updateUserPredictions: (userId, matchId, field, value) =>
+      // 2. Implementamos la función para actualizar la UI instantáneamente
+      updateUserPredictions: (matchId, field, value) =>
         set((state) => {
-          const updatedUsers = state.users.map((u) => {
-            if (u.id === userId) {
-              const updatedPred = { ...u.predictions };
-              if (!updatedPred[matchId]) {
-                updatedPred[matchId] = { home: "", away: "" };
-              }
-              updatedPred[matchId][field] = value;
-              return { ...u, predictions: updatedPred };
-            }
-            return u;
-          });
+          // Si no hay usuario logueado, no hacemos nada
+          if (!state.currentUser) return state;
 
-          const currentUpdated =
-            updatedUsers.find((u) => u.id === userId) || null;
+          // Extraemos las predicciones actuales (o un objeto vacío si no tiene)
+          const currentPredictions = state.currentUser.predictions || {};
+          const matchPrediction = currentPredictions[matchId] || {
+            home: "",
+            away: "",
+          };
 
+          // Retornamos el nuevo estado fusionando los datos nuevos con los viejos
           return {
-            users: updatedUsers,
-            currentUser: currentUpdated, // Actualizamos también el usuario actual para que la UI reaccione
+            currentUser: {
+              ...state.currentUser,
+              predictions: {
+                ...currentPredictions,
+                [matchId]: {
+                  ...matchPrediction,
+                  [field]: value,
+                },
+              },
+            },
           };
         }),
     }),
     {
-      name: "citymundial-auth-storage", // Nombre de la llave en localStorage
+      name: "citymundial-auth-storage",
     },
   ),
 );

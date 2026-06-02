@@ -1,15 +1,7 @@
-import React from "react";
 import { Outlet, NavLink, Navigate, useNavigate } from "react-router-dom";
 import { useAuthStore } from "@/store/useAuthStore";
 import { CityMundialLogo } from "@/components/CityMundialLogo";
-import {
-  LayoutDashboard,
-  PenLine,
-  Trophy,
-  ShieldAlert,
-  BookOpen,
-  LogOut,
-} from "lucide-react";
+import { PenLine, Trophy, ShieldAlert, BookOpen, LogOut } from "lucide-react";
 import { toast } from "react-hot-toast";
 
 export const MainLayout = () => {
@@ -80,15 +72,11 @@ export const MainLayout = () => {
       <nav className="bg-gray-800 border-b border-gray-700 py-1 sticky top-0 z-40 shadow-md overflow-x-auto scrollbar-none">
         <div className="max-w-7xl mx-auto px-4 flex space-x-2">
           <NavLink to="/dashboard" className={navLinkClasses}>
-            <LayoutDashboard className="w-4 h-4" /> Mi Panel
+            <Trophy className="w-4 h-4" /> Tabla de Posiciones
           </NavLink>
 
           <NavLink to="/predictions" className={navLinkClasses}>
             <PenLine className="w-4 h-4" /> Mis Pronósticos
-          </NavLink>
-
-          <NavLink to="/leaderboard" className={navLinkClasses}>
-            <Trophy className="w-4 h-4" /> Tabla de Posiciones
           </NavLink>
 
           {/* Pestaña Exclusiva para Administradores */}
