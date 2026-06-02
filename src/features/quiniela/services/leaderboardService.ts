@@ -15,7 +15,7 @@ export interface LeaderboardUser {
 export const leaderboardService = {
   getLeaderboard: async (): Promise<LeaderboardUser[]> => {
     // Ajusta la ruta segun tu backend
-    const { data } = await apiClient.get("/leaderboard");
+    const { data } = await apiClient.get("/quinela/leaderboard");
     return data;
   },
 };

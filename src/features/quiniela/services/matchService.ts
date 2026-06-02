@@ -1,7 +1,7 @@
 import { apiClient } from "@/config/apiClient";
 import { Match } from "@/utils/types"; // Asegúrate de que esta interfaz incluya matchId: number
 
-const BASE_URL = "/api/matches";
+const BASE_URL = "/quinela/matches";
 
 // Tipo omitiendo lo que el backend genera o no necesita al crear
 // Añadimos "matchId" a la lista de cosas que omitimos al momento de CREAR

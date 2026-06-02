@@ -21,7 +21,10 @@ export const predictionService = {
 
     // 2. Ejecucion de la peticion HTTP
     // Ahora enviamos el objeto formateado en lugar del arreglo crudo
-    const { data } = await apiClient.post("/predictions", formattedPayload);
+    const { data } = await apiClient.post(
+      "/quinela/predictions",
+      formattedPayload,
+    );
 
     return data;
   },
