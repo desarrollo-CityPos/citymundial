@@ -1,5 +1,5 @@
 import { User } from "@/store/useAuthStore";
-import { Match } from "@/store/useMatchStore";
+import { Match } from "./types";
 
 export const calculateMatchPoints = (
   prediction: { home: number | ""; away: number | "" } | undefined,
@@ -32,7 +32,7 @@ export const calculateMatchPoints = (
 
 export const getUserTotalPoints = (user: User, matches: Match[]): number => {
   return matches.reduce((total, match) => {
-    const pred = user.predictions[match.id];
+    const pred = user.predictions[matches.indexOf(match)];
     return total + calculateMatchPoints(pred, match);
   }, 0);
 };
@@ -43,8 +43,8 @@ export const getUserStats = (user: User, matches: Match[]) => {
   let missed = 0;
   let predictedCount = 0;
 
-  matches.forEach((match) => {
-    const pred = user.predictions[match.id];
+  matches.forEach((match, index) => {
+    const pred = user.predictions[index];
     if (pred && pred.home !== "" && pred.away !== "") {
       predictedCount++;
       if (match.actualHome !== null && match.actualAway !== null) {
