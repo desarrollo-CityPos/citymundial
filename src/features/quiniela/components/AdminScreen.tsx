@@ -21,19 +21,55 @@ import {
 import { toast } from "react-hot-toast";
 
 // CONSTANTES PARA AUTOCOMPLETADO
-const TEAM_PRESETS = [
-  { name: "México", flag: "🇲🇽" },
-  { name: "Estados Unidos", flag: "🇺🇸" },
-  { name: "Canadá", flag: "🇨🇦" },
-  { name: "Argentina", flag: "🇦🇷" },
-  { name: "Brasil", flag: "🇧🇷" },
-  { name: "Francia", flag: "🇫🇷" },
-  { name: "España", flag: "🇪🇸" },
-  { name: "Alemania", flag: "🇩🇪" },
-  { name: "Inglaterra", flag: "🏴󠁧󠁢󠁥󠁮󠁧󠁿" },
-  { name: "Italia", flag: "🇮🇹" },
-  { name: "Países Bajos", flag: "🇳🇱" },
-  { name: "Portugal", flag: "🇵🇹" },
+export const TEAM_PRESETS = [
+  { name: "Alemania", code: "de" },
+  { name: "Arabia Saudí", code: "sa" },
+  { name: "Argelia", code: "dz" },
+  { name: "Argentina", code: "ar" },
+  { name: "Australia", code: "au" },
+  { name: "Austria", code: "at" },
+  { name: "Bélgica", code: "be" },
+  { name: "Bosnia y Herzegovina", code: "ba" },
+  { name: "Brasil", code: "br" },
+  { name: "Cabo Verde", code: "cv" },
+  { name: "Canadá", code: "ca" },
+  { name: "Catar", code: "qa" },
+  { name: "Colombia", code: "co" },
+  { name: "Corea del Sur", code: "kr" },
+  { name: "Costa de Marfil", code: "ci" },
+  { name: "Croacia", code: "hr" },
+  { name: "Curazao", code: "cw" },
+  { name: "Ecuador", code: "ec" },
+  { name: "Egipto", code: "eg" },
+  { name: "Escocia", code: "gb-sct" }, // Código especial FlagCDN
+  { name: "España", code: "es" },
+  { name: "Estados Unidos", code: "us" },
+  { name: "Francia", code: "fr" },
+  { name: "Ghana", code: "gh" },
+  { name: "Haití", code: "ht" },
+  { name: "Inglaterra", code: "gb-eng" }, // Código especial FlagCDN
+  { name: "Irak", code: "iq" },
+  { name: "Irán", code: "ir" },
+  { name: "Japón", code: "jp" },
+  { name: "Jordania", code: "jo" },
+  { name: "Marruecos", code: "ma" },
+  { name: "México", code: "mx" },
+  { name: "Noruega", code: "no" },
+  { name: "Nueva Zelanda", code: "nz" },
+  { name: "Países Bajos", code: "nl" },
+  { name: "Panamá", code: "pa" },
+  { name: "Paraguay", code: "py" },
+  { name: "Portugal", code: "pt" },
+  { name: "RD Congo", code: "cd" },
+  { name: "República Checa", code: "cz" },
+  { name: "Senegal", code: "sn" },
+  { name: "Sudáfrica", code: "za" },
+  { name: "Suecia", code: "se" },
+  { name: "Suiza", code: "ch" },
+  { name: "Turquía", code: "tr" },
+  { name: "Túnez", code: "tn" },
+  { name: "Uruguay", code: "uy" },
+  { name: "Uzbekistán", code: "uz" },
 ];
 
 const STAGE_PRESETS = [
@@ -43,6 +79,12 @@ const STAGE_PRESETS = [
   "Grupo D",
   "Grupo E",
   "Grupo F",
+  "Grupo G",
+  "Grupo H",
+  "Grupo I",
+  "Grupo J",
+  "Grupo K",
+  "Grupo L",
   "Octavos de Final",
   "Cuartos de Final",
   "Semifinal",
@@ -269,11 +311,16 @@ export const AdminScreen = () => {
                     type="button"
                     onClick={() => {
                       setValue("home", team.name);
-                      setValue("homeFlag", team.flag);
+                      setValue("homeFlag", team.code);
                     }}
                     className="text-[11px] bg-gray-800 hover:bg-gray-700 text-gray-300 px-2 py-0.5 rounded-md border border-gray-700 transition"
                   >
-                    {team.flag} {team.name}
+                    <img
+                      src={`https://flagcdn.com/w20/${team.code}.png`}
+                      alt={`Bandera de ${team.name}`}
+                      className="w-4 h-3 object-cover rounded-sm"
+                    />
+                    {team.name}
                   </button>
                 ))}
               </div>
@@ -305,11 +352,16 @@ export const AdminScreen = () => {
                     type="button"
                     onClick={() => {
                       setValue("away", team.name);
-                      setValue("awayFlag", team.flag);
+                      setValue("awayFlag", team.code);
                     }}
                     className="text-[11px] bg-gray-800 hover:bg-gray-700 text-gray-300 px-2 py-0.5 rounded-md border border-gray-700 transition"
                   >
-                    {team.flag} {team.name}
+                    <img
+                      src={`https://flagcdn.com/w20/${team.code}.png`}
+                      alt={`Bandera de ${team.name}`}
+                      className="w-4 h-3 object-cover rounded-sm"
+                    />
+                    {team.name}
                   </button>
                 ))}
               </div>
@@ -385,7 +437,11 @@ export const AdminScreen = () => {
 
                     <div className="flex items-center gap-4 bg-gray-900 px-6 py-2.5 rounded-2xl border border-gray-750">
                       <div className="flex items-center gap-2">
-                        <span className="text-xl">{match.homeFlag}</span>
+                        <img
+                          src={`https://flagcdn.com/w20/${match.homeFlag}.png`}
+                          alt={`Bandera de ${match.home}`}
+                          className="w-12 h-auto shadow-md rounded-sm mb-2"
+                        />
                         <span className="text-sm font-bold text-white hidden sm:inline-block w-20 text-right truncate">
                           {match.home}
                         </span>
@@ -429,7 +485,11 @@ export const AdminScreen = () => {
                         <span className="text-sm font-bold text-white hidden sm:inline-block w-20 truncate">
                           {match.away}
                         </span>
-                        <span className="text-xl">{match.awayFlag}</span>
+                        <img
+                          src={`https://flagcdn.com/w20/${match.awayFlag}.png`}
+                          alt={`Bandera de ${match.away}`}
+                          className="w-12 h-auto shadow-md rounded-sm mb-2"
+                        />
                       </div>
                     </div>
 
