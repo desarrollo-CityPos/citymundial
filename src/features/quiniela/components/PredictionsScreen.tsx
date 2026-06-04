@@ -288,9 +288,11 @@ export const PredictionsScreen = () => {
                 <div className="flex justify-between items-center gap-3 my-4">
                   {/* LOCAL */}
                   <div className="flex flex-col items-center flex-1">
-                    <span className="text-3xl mb-1 filter drop-shadow">
-                      {match.homeFlag}
-                    </span>
+                    <img
+                      src={`https://flagcdn.com/w20/${match.homeFlag}.png`}
+                      alt={`Bandera de ${match.home}`}
+                      className="w-12 h-auto shadow-md rounded-sm mb-2"
+                    />
                     <span className="text-sm font-bold text-center text-white line-clamp-1">
                       {match.home}
                     </span>
@@ -326,9 +328,11 @@ export const PredictionsScreen = () => {
 
                   {/* VISITANTE */}
                   <div className="flex flex-col items-center flex-1">
-                    <span className="text-3xl mb-1 filter drop-shadow">
-                      {match.awayFlag}
-                    </span>
+                    <img
+                      src={`https://flagcdn.com/w20/${match.awayFlag}.png`}
+                      alt={`Bandera de ${match.away}`}
+                      className="w-12 h-auto shadow-md rounded-sm mb-2"
+                    />
                     <span className="text-sm font-bold text-center text-white line-clamp-1">
                       {match.away}
                     </span>
