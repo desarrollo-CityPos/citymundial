@@ -7,6 +7,7 @@ import { PredictionsScreen } from "@/features/quiniela/components/PredictionsScr
 import { AdminScreen } from "@/features/quiniela/components/AdminScreen";
 import { RulesScreen } from "@/features/quiniela/components/RulesScreen";
 import { AuthScreen } from "@/features/auth/components/AuthScreens";
+import { GlobalErrorScreen } from "@/components/GlobalErrorScreen";
 
 export const router = createBrowserRouter([
   {
@@ -18,6 +19,7 @@ export const router = createBrowserRouter([
     // Rutas protegidas (envueltas por el MainLayout)
     path: "/",
     element: <MainLayout />,
+    errorElement: <GlobalErrorScreen />,
     children: [
       // Si el usuario entra a "/", lo redirigimos al dashboard inmediatamente
       { index: true, element: <Navigate to="/dashboard" replace /> },

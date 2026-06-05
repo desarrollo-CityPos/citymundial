@@ -4,11 +4,7 @@ import { calculateMatchPoints } from "@/utils/scoreCalculator";
 import { Search, Save, Loader2, Lock, RefreshCw, XCircle } from "lucide-react";
 import { toast } from "react-hot-toast";
 import { useMatches } from "../hooks/useMatches";
-// Agrega esta importacion junto a las demas
 import { useUpdatePredictions } from "../hooks/usePredictions";
-
-// Asumimos que tienes un hook para la mutacion.
-// import { useUpdatePredictions } from "../hooks/usePredictions";
 
 export const PredictionsScreen = () => {
   const { currentUser, updateUserPredictions } = useAuthStore();
@@ -53,6 +49,21 @@ export const PredictionsScreen = () => {
     return () => clearInterval(timer);
   }, [refreshCooldown]);
 
+  // LOGICA DE COMPARACION: VERIFICAR SI HAY CAMBIOS
+  // Evaluamos si el borrador es distinto a la fuente de la verdad (Zustand).
+  const hasChanges = useMemo(() => {
+    const currentSaved = currentUser?.predictions || {};
+    // Comparamos las llaves y valores del borrador con los guardados
+    for (const matchId in draftPredictions) {
+      const draft = draftPredictions[matchId];
+      const saved = currentSaved[matchId] || { home: "", away: "" };
+      if (draft.home !== saved.home || draft.away !== saved.away) {
+        return true; // Encontramos al menos una diferencia
+      }
+    }
+    return false;
+  }, [draftPredictions, currentUser?.predictions]);
+
   // VALIDACION: Si no hay usuario, no renderizamos la vista.
   if (!currentUser) return null;
 
@@ -76,21 +87,6 @@ export const PredictionsScreen = () => {
       match.away.toLowerCase().includes(searchTerm.toLowerCase());
     return matchesGroup && matchesSearch;
   });
-
-  // LOGICA DE COMPARACION: VERIFICAR SI HAY CAMBIOS
-  // Evaluamos si el borrador es distinto a la fuente de la verdad (Zustand).
-  const hasChanges = useMemo(() => {
-    const currentSaved = currentUser.predictions || {};
-    // Comparamos las llaves y valores del borrador con los guardados
-    for (const matchId in draftPredictions) {
-      const draft = draftPredictions[matchId];
-      const saved = currentSaved[matchId] || { home: "", away: "" };
-      if (draft.home !== saved.home || draft.away !== saved.away) {
-        return true; // Encontramos al menos una diferencia
-      }
-    }
-    return false;
-  }, [draftPredictions, currentUser.predictions]);
 
   // MANEJADOR DE ACTUALIZACION MANUAL (BOTON RECARGAR)
   const handleManualRefresh = async () => {
