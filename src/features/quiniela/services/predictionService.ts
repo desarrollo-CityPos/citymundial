@@ -1,4 +1,5 @@
 import { apiClient } from "@/config/apiClient";
+import { useAuthStore } from "@/store/useAuthStore";
 
 // Definimos la estructura exacta para un solo item
 // Esto coincide con PredictionItemDto en el backend
@@ -27,5 +28,43 @@ export const predictionService = {
     );
 
     return data;
+  },
+
+  // Función para obtener y sincronizar las predicciones del usuario actual
+  syncUserPredictions: async (): Promise<void> => {
+    try {
+      // 1. Hacemos la petición al backend.
+      // Asumo que tu ruta es algo como GET /quinela/predictions/me
+      const { data } = await apiClient.get("/quinela/predictions");
+
+      // 2. Creamos un objeto vacío para almacenar el diccionario
+      const formattedPredictions: Record<
+        string,
+        { home: number; away: number }
+      > = {};
+
+      // 3. Transformamos el Arreglo que envía Mongo al formato Record de Zustand
+      data.forEach((pred: any) => {
+        // En caso de que Mongo haga un populate, matchId podría ser un objeto.
+        // Nos aseguramos de extraer siempre el string hexadecimal.
+        const matchIdStr =
+          typeof pred.matchId === "object"
+            ? pred.matchId._id.toString()
+            : pred.matchId.toString();
+
+        formattedPredictions[matchIdStr] = {
+          home: pred.homeScore,
+          away: pred.awayScore,
+        };
+      });
+
+      // 4. Inyectamos los datos transformados directamente en el Store global
+      useAuthStore.getState().setPredictions(formattedPredictions);
+    } catch (error) {
+      console.error(
+        "Error sincronizando las predicciones con el store:",
+        error,
+      );
+    }
   },
 };

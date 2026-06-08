@@ -5,6 +5,7 @@ import { Search, Save, Loader2, Lock, RefreshCw, XCircle } from "lucide-react";
 import { toast } from "react-hot-toast";
 import { useMatches } from "../hooks/useMatches";
 import { useUpdatePredictions } from "../hooks/usePredictions";
+import { predictionService } from "../services/predictionService";
 
 export const PredictionsScreen = () => {
   const { currentUser, updateUserPredictions } = useAuthStore();
@@ -25,19 +26,37 @@ export const PredictionsScreen = () => {
   // 3. ESTADO BORRADOR (DRAFT STATE)
   // Aqui guardamos los cambios temporales antes de mandarlos al backend.
   const [draftPredictions, setDraftPredictions] = useState<
-    Record<number, { home: number | ""; away: number | "" }>
+    Record<string, { home: number | ""; away: number | "" }>
   >({});
 
   // 4. ESTADO DE ENFRIAMIENTO (COOLDOWN) PARA RECARGA
   const [refreshCooldown, setRefreshCooldown] = useState(0);
 
   // EFECTO DE SINCRONIZACION INICIAL
-  // Cuando el componente se monta o el usuario cambia, inicializamos el borrador con los datos reales.
+  // EFECTO 1: Hace la petición al backend una sola vez al cargar la vista.
+  useEffect(() => {
+    const fetchPredictions = async () => {
+      try {
+        await predictionService.syncUserPredictions();
+      } catch (error) {
+        console.error("Error al sincronizar predicciones iniciales", error);
+      }
+    };
+
+    fetchPredictions();
+  }, []); // Array vacío para que corra solo al montar el componente
+
+  // EFECTO 2: Setea las predicciones reales en el borrador (Inputs de la vista)
+  // Cada vez que 'currentUser.predictions' se actualice (gracias al EFECTO 1),
+  // este efecto llenará automáticamente los campos en pantalla.
   useEffect(() => {
     if (currentUser?.predictions) {
-      setDraftPredictions(currentUser.predictions);
+      // Hacemos una copia limpia para romper la referencia de memoria
+      setDraftPredictions({ ...currentUser.predictions });
+    } else {
+      setDraftPredictions({});
     }
-  }, [currentUser]);
+  }, [currentUser?.predictions]);
 
   // EFECTO DEL TEMPORIZADOR DE ENFRIAMIENTO
   // Reduce el contador en 1 cada segundo si es mayor a 0.
@@ -77,16 +96,33 @@ export const PredictionsScreen = () => {
   }
 
   // LOGICA DE FILTRADO
-  const groups = ["Todos", ...new Set(matches.map((m) => m.group))];
+  // 1. Extraemos los grupos únicos y los ordenamos alfabéticamente
+  const uniqueSortedGroups = Array.from(
+    new Set(matches.map((m) => m.group)),
+  ).sort((a, b) => a.localeCompare(b));
+  const groups = ["Todos", ...uniqueSortedGroups];
 
-  const filteredMatches = matches.filter((match) => {
-    const matchesGroup =
-      selectedGroupFilter === "Todos" || match.group === selectedGroupFilter;
-    const matchesSearch =
-      match.home.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      match.away.toLowerCase().includes(searchTerm.toLowerCase());
-    return matchesGroup && matchesSearch;
-  });
+  // 2. Filtramos los partidos y aplicamos el ordenamiento
+  const filteredMatches = matches
+    .filter((match) => {
+      const matchesGroup =
+        selectedGroupFilter === "Todos" || match.group === selectedGroupFilter;
+      const matchesSearch =
+        match.home.toLowerCase().includes(searchTerm.toLowerCase()) ||
+        match.away.toLowerCase().includes(searchTerm.toLowerCase());
+      return matchesGroup && matchesSearch;
+    })
+    .sort((a, b) => {
+      // Ordenamos alfabéticamente por el nombre del grupo (Ej. Grupo A -> Grupo B)
+      const groupComparison = a.group.localeCompare(b.group);
+
+      // Orden secundario (Opcional): Si son del mismo grupo, los ordenamos por fecha/ID
+      if (groupComparison === 0) {
+        return a.date.localeCompare(b.date);
+      }
+
+      return groupComparison;
+    });
 
   // MANEJADOR DE ACTUALIZACION MANUAL (BOTON RECARGAR)
   const handleManualRefresh = async () => {
@@ -99,7 +135,7 @@ export const PredictionsScreen = () => {
 
   // MANEJADOR DE INPUTS EN EL BORRADOR
   const handleInputChange = (
-    matchId: number,
+    matchId: string,
     field: "home" | "away",
     value: string,
   ) => {
@@ -132,24 +168,20 @@ export const PredictionsScreen = () => {
       }> = [];
 
       // 1. Construir el payload solo con los partidos modificados
-      for (const matchIdStr in draftPredictions) {
-        const matchIdNum = parseInt(matchIdStr, 10);
-        const draft = draftPredictions[matchIdNum];
-        const saved = currentSaved[matchIdNum] || { home: "", away: "" };
+      for (const matchId in draftPredictions) {
+        const draft = draftPredictions[matchId];
+        const saved = currentSaved[matchId] || { home: "", away: "" };
 
         // Si hay diferencia y ambos campos tienen un numero (no vacios)
-        if (
-          (draft.home !== saved.home || draft.away !== saved.away) &&
-          typeof draft.home === "number" &&
-          typeof draft.away === "number"
-        ) {
+        if (draft.home !== saved.home || draft.away !== saved.away) {
           // Buscamos el partido en los datos cacheados para obtener el _id de Mongo
-          const matchData = matches.find((m) => m.matchId === matchIdNum);
+          const matchData = matches.find((m) => m._id === matchId);
+
           if (matchData) {
             payloadToBackend.push({
               matchId: matchData._id, // ID hexadecimal de Mongo requerido por backend
-              homeScore: draft.home,
-              awayScore: draft.away,
+              homeScore: draft.home === "" ? 0 : draft.home, // Convertimos "" a 0 para el backend
+              awayScore: draft.away === "" ? 0 : draft.away, // Convertimos "" a 0 para el backend
             });
           }
         }
@@ -169,8 +201,8 @@ export const PredictionsScreen = () => {
         // Encontramos el matchId numerico asociado al _id de Mongo
         const matchData = matches.find((m) => m._id === item.matchId);
         if (matchData) {
-          updateUserPredictions(matchData.matchId, "home", item.homeScore);
-          updateUserPredictions(matchData.matchId, "away", item.awayScore);
+          updateUserPredictions(matchData._id, "home", item.homeScore);
+          updateUserPredictions(matchData._id, "away", item.awayScore);
         }
       });
 
@@ -236,7 +268,7 @@ export const PredictionsScreen = () => {
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
         {filteredMatches.map((match) => {
           // Leemos la informacion desde el BORRADOR, no desde Zustand directamente
-          const pred = draftPredictions[match.matchId] || {
+          const pred = draftPredictions[match._id] || {
             home: "",
             away: "",
           };
@@ -249,7 +281,7 @@ export const PredictionsScreen = () => {
           const isLocked = isPlayed || hasStarted;
 
           // Calculamos los puntos en base a la informacion confirmada (Zustand), no del borrador
-          const confirmedPred = currentUser.predictions[match.matchId] || {
+          const confirmedPred = currentUser.predictions[match._id] || {
             home: "",
             away: "",
           };
@@ -259,7 +291,7 @@ export const PredictionsScreen = () => {
 
           return (
             <div
-              key={match.matchId}
+              key={match._id}
               className="bg-gray-855 rounded-2xl border border-gray-750 shadow-md p-4 hover:border-emerald-600/40 transition-all duration-300 flex flex-col justify-between relative overflow-hidden"
             >
               {isLocked && !isPlayed && (
@@ -293,6 +325,7 @@ export const PredictionsScreen = () => {
                       {match.home}
                     </span>
                     <input
+                      key={`home-${match._id}`}
                       type="number"
                       min="0"
                       max="20"
@@ -300,7 +333,7 @@ export const PredictionsScreen = () => {
                       disabled={isLocked || isSaving}
                       value={pred.home}
                       onChange={(e) =>
-                        handleInputChange(match.matchId, "home", e.target.value)
+                        handleInputChange(match._id, "home", e.target.value)
                       }
                       className="w-14 bg-gray-800 border-2 border-gray-750 disabled:opacity-50 disabled:cursor-not-allowed hover:border-emerald-500 focus:border-emerald-500 text-center rounded-xl py-1.5 text-lg font-black text-white focus:outline-none mt-2 transition"
                     />
@@ -333,6 +366,7 @@ export const PredictionsScreen = () => {
                       {match.away}
                     </span>
                     <input
+                      key={`away-${match._id}`}
                       type="number"
                       min="0"
                       max="20"
@@ -340,7 +374,7 @@ export const PredictionsScreen = () => {
                       disabled={isLocked || isSaving}
                       value={pred.away}
                       onChange={(e) =>
-                        handleInputChange(match.matchId, "away", e.target.value)
+                        handleInputChange(match._id, "away", e.target.value)
                       }
                       className="w-14 bg-gray-800 border-2 border-gray-750 disabled:opacity-50 disabled:cursor-not-allowed hover:border-emerald-500 focus:border-emerald-500 text-center rounded-xl py-1.5 text-lg font-black text-white focus:outline-none mt-2 transition"
                     />

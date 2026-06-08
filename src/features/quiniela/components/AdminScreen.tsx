@@ -10,7 +10,7 @@ import {
   useDeleteMatch,
 } from "../hooks/useMatches";
 import {
-  ShieldAlert,
+  ChevronDown,
   Lock,
   Trash2,
   PlusCircle,
@@ -21,7 +21,7 @@ import {
 import { toast } from "react-hot-toast";
 
 // CONSTANTES PARA AUTOCOMPLETADO
-export const TEAM_PRESETS = [
+const TEAM_PRESETS = [
   { name: "Alemania", code: "de" },
   { name: "Arabia Saudí", code: "sa" },
   { name: "Argelia", code: "dz" },
@@ -118,6 +118,22 @@ export const AdminScreen = () => {
   const [localScores, setLocalScores] = useState<
     Record<string, { home: string | number; away: string | number }>
   >({});
+  // Estado para controlar si el formulario está abierto o cerrado
+  const [isFormOpen, setIsFormOpen] = useState(false);
+
+  // ORDENAMIENTO DE PARTIDOS
+  // Clonamos el arreglo original y lo ordenamos alfabéticamente por grupo,
+  // y como criterio secundario, por fecha.
+  const sortedMatches = [...matches].sort((a, b) => {
+    const groupComparison = a.group.localeCompare(b.group);
+
+    // Si son del mismo grupo, los ordenamos por fecha para mantener la cronología
+    if (groupComparison === 0) {
+      return a.date.localeCompare(b.date);
+    }
+
+    return groupComparison;
+  });
 
   const {
     register,
@@ -151,9 +167,11 @@ export const AdminScreen = () => {
   }
 
   const onAddMatch = (data: NewMatchFormValues) => {
-    // Enviamos la data cruda directamente, ya que hace "match" perfecto con el DTO
     createMatchMutation.mutate(data, {
-      onSuccess: () => reset(),
+      onSuccess: () => {
+        reset();
+        setIsFormOpen(false); // Cierra el acordeón al guardar con éxito
+      },
     });
   };
 
@@ -208,185 +226,193 @@ export const AdminScreen = () => {
 
   return (
     <div className="space-y-6">
-      {/* ENCABEZADO */}
-      <div className="bg-amber-950/30 border-2 border-amber-500/30 rounded-3xl p-6 shadow-xl relative overflow-hidden">
-        <div className="absolute top-0 right-0 bg-amber-500/10 w-64 h-64 rounded-full blur-3xl -z-10"></div>
-        <h2 className="text-2xl font-bold text-amber-300 flex items-center gap-2">
-          <ShieldAlert className="w-7 h-7" /> Consola de Administrador (MongoDB)
-        </h2>
-        <p className="text-sm text-gray-300 mt-2 max-w-3xl">
-          Agrega nuevos partidos alineados a tu esquema relacional y cierra los
-          encuentros finalizados para calcular los puntos globales.
-        </p>
-      </div>
-
-      {/* FORMULARIO: AGREGAR PARTIDO */}
-      <div className="bg-gray-850 p-6 rounded-3xl border border-gray-700 shadow-lg space-y-6">
-        <div className="border-b border-gray-750 pb-4">
+      {/* FORMULARIO: AGREGAR PARTIDO (Contenedor Desplegable) */}
+      <div className="bg-gray-850 rounded-3xl border border-gray-700 shadow-lg overflow-hidden transition-all duration-300">
+        {/* Cabecera Clickable (Botón) */}
+        <button
+          type="button"
+          onClick={() => setIsFormOpen(!isFormOpen)}
+          className="w-full flex items-center justify-between p-6 bg-gray-850 hover:bg-gray-800 transition-colors focus:outline-none"
+        >
           <h3 className="text-lg font-bold text-emerald-400 flex items-center gap-2">
             <PlusCircle className="w-5 h-5" /> Registrar Encuentro Oficial
           </h3>
-        </div>
+          <ChevronDown
+            className={`w-5 h-5 text-gray-400 transition-transform duration-300 ${
+              isFormOpen ? "rotate-180" : ""
+            }`}
+          />
+        </button>
 
-        <form onSubmit={handleSubmit(onAddMatch)} className="space-y-5">
-          <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-            <div>
-              <label className="text-xs text-gray-400 block mb-1 font-semibold">
-                Fase o Grupo
-              </label>
-              <select
-                {...register("group")}
-                className="w-full bg-gray-900 border border-gray-700 rounded-xl p-2.5 text-sm text-white focus:ring-2 focus:ring-emerald-500"
-              >
-                {STAGE_PRESETS.map((stage) => (
-                  <option key={stage} value={stage}>
-                    {stage}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div>
-              <label className="text-xs text-gray-400 block mb-1 font-semibold">
-                Fecha del Partido
-              </label>
-              <input
-                type="text"
-                {...register("date")}
-                placeholder="Ej. 2026-06-15"
-                className="w-full bg-gray-900 border border-gray-700 rounded-xl p-2.5 text-sm text-white focus:ring-2 focus:ring-emerald-500"
-              />
-              {errors.date && (
-                <span className="text-red-400 text-[10px]">
-                  {errors.date.message}
-                </span>
-              )}
-            </div>
-
-            <div>
-              <label className="text-xs text-gray-400 block mb-1 font-semibold">
-                Hora y Sede
-              </label>
-              <div className="grid grid-cols-2 gap-2">
-                <input
-                  type="text"
-                  {...register("time")}
-                  placeholder="16:00"
-                  className="w-full bg-gray-900 border border-gray-700 rounded-xl p-2.5 text-sm text-white focus:ring-2 focus:ring-emerald-500"
-                />
-                <input
-                  type="text"
-                  {...register("stadium")}
-                  placeholder="Estadio"
-                  className="w-full bg-gray-900 border border-gray-700 rounded-xl p-2.5 text-sm text-white focus:ring-2 focus:ring-emerald-500"
-                />
-              </div>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6 bg-gray-900/60 p-4 rounded-2xl border border-gray-800">
-            {/* Local */}
-            <div className="space-y-2">
-              <span className="text-xs text-emerald-400 font-bold tracking-wide uppercase">
-                Equipo Local
-              </span>
-              <div className="flex gap-2">
-                <input
-                  type="text"
-                  {...register("home")}
-                  placeholder="País Local"
-                  className="flex-grow bg-gray-900 border border-gray-700 rounded-xl p-2 text-sm text-white"
-                />
-                <input
-                  type="text"
-                  {...register("homeFlag")}
-                  placeholder="Bandera"
-                  className="w-16 bg-gray-900 border border-gray-700 rounded-xl p-2 text-center text-sm text-white"
-                />
-              </div>
-              <div className="flex flex-wrap gap-1.5 pt-1">
-                {TEAM_PRESETS.map((team) => (
-                  <button
-                    key={`home-${team.name}`}
-                    type="button"
-                    onClick={() => {
-                      setValue("home", team.name);
-                      setValue("homeFlag", team.code);
-                    }}
-                    className="text-[11px] bg-gray-800 hover:bg-gray-700 text-gray-300 px-2 py-0.5 rounded-md border border-gray-700 transition"
-                  >
-                    <img
-                      src={`https://flagcdn.com/w20/${team.code}.png`}
-                      alt={`Bandera de ${team.name}`}
-                      className="w-4 h-3 object-cover rounded-sm"
-                    />
-                    {team.name}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {/* Visitante */}
-            <div className="space-y-2">
-              <span className="text-xs text-cyan-400 font-bold tracking-wide uppercase">
-                Equipo Visitante
-              </span>
-              <div className="flex gap-2">
-                <input
-                  type="text"
-                  {...register("away")}
-                  placeholder="País Visitante"
-                  className="flex-grow bg-gray-900 border border-gray-700 rounded-xl p-2 text-sm text-white"
-                />
-                <input
-                  type="text"
-                  {...register("awayFlag")}
-                  placeholder="Bandera"
-                  className="w-16 bg-gray-900 border border-gray-700 rounded-xl p-2 text-center text-sm text-white"
-                />
-              </div>
-              <div className="flex flex-wrap gap-1.5 pt-1">
-                {TEAM_PRESETS.map((team) => (
-                  <button
-                    key={`away-${team.name}`}
-                    type="button"
-                    onClick={() => {
-                      setValue("away", team.name);
-                      setValue("awayFlag", team.code);
-                    }}
-                    className="text-[11px] bg-gray-800 hover:bg-gray-700 text-gray-300 px-2 py-0.5 rounded-md border border-gray-700 transition"
-                  >
-                    <img
-                      src={`https://flagcdn.com/w20/${team.code}.png`}
-                      alt={`Bandera de ${team.name}`}
-                      className="w-4 h-3 object-cover rounded-sm"
-                    />
-                    {team.name}
-                  </button>
-                ))}
-              </div>
-            </div>
-          </div>
-
-          <div className="flex justify-end">
-            <button
-              type="submit"
-              disabled={createMatchMutation.isPending}
-              className="bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs py-2.5 px-6 rounded-xl shadow-md transition flex items-center gap-2 disabled:opacity-50"
+        {/* Cuerpo del Formulario (Renderizado Condicional) */}
+        {isFormOpen && (
+          <div className="p-6 pt-0 border-t border-gray-750/50 mt-2">
+            <form
+              onSubmit={handleSubmit(onAddMatch)}
+              className="space-y-5 pt-4"
             >
-              {createMatchMutation.isPending ? (
-                <>
-                  <Loader2 className="w-4 h-4 animate-spin" /> Guardando...
-                </>
-              ) : (
-                <>
-                  <PlusCircle className="w-4 h-4" /> Crear Partido
-                </>
-              )}
-            </button>
+              <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+                {/* ... Los selects e inputs de Grupo, Fecha, Hora y Sede van aqui ... */}
+                <div>
+                  <label className="text-xs text-gray-400 block mb-1 font-semibold">
+                    Fase o Grupo
+                  </label>
+                  <select
+                    {...register("group")}
+                    className="w-full bg-gray-900 border border-gray-700 rounded-xl p-2.5 text-sm text-white focus:ring-2 focus:ring-emerald-500"
+                  >
+                    {STAGE_PRESETS.map((stage) => (
+                      <option key={stage} value={stage}>
+                        {stage}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="text-xs text-gray-400 block mb-1 font-semibold">
+                    Fecha del Partido
+                  </label>
+                  <input
+                    type="text"
+                    {...register("date")}
+                    placeholder="Ej. 2026-06-15"
+                    className="w-full bg-gray-900 border border-gray-700 rounded-xl p-2.5 text-sm text-white focus:ring-2 focus:ring-emerald-500"
+                  />
+                  {errors.date && (
+                    <span className="text-red-400 text-[10px]">
+                      {errors.date.message}
+                    </span>
+                  )}
+                </div>
+
+                <div>
+                  <label className="text-xs text-gray-400 block mb-1 font-semibold">
+                    Hora y Sede
+                  </label>
+                  <div className="grid grid-cols-2 gap-2">
+                    <input
+                      type="text"
+                      {...register("time")}
+                      placeholder="16:00"
+                      className="w-full bg-gray-900 border border-gray-700 rounded-xl p-2.5 text-sm text-white focus:ring-2 focus:ring-emerald-500"
+                    />
+                    <input
+                      type="text"
+                      {...register("stadium")}
+                      placeholder="Estadio"
+                      className="w-full bg-gray-900 border border-gray-700 rounded-xl p-2.5 text-sm text-white focus:ring-2 focus:ring-emerald-500"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6 bg-gray-900/60 p-4 rounded-2xl border border-gray-800">
+                {/* ... El bloque de equipo Local ... */}
+                <div className="space-y-2">
+                  <span className="text-xs text-emerald-400 font-bold tracking-wide uppercase">
+                    Equipo Local
+                  </span>
+                  <div className="flex gap-2">
+                    <input
+                      type="text"
+                      {...register("home")}
+                      placeholder="País Local"
+                      className="flex-grow bg-gray-900 border border-gray-700 rounded-xl p-2 text-sm text-white"
+                    />
+                    <input
+                      type="text"
+                      {...register("homeFlag")}
+                      placeholder="Bandera"
+                      className="w-16 bg-gray-900 border border-gray-700 rounded-xl p-2 text-center text-sm text-white"
+                    />
+                  </div>
+                  <div className="flex flex-wrap gap-1.5 pt-1">
+                    {TEAM_PRESETS.map((team) => (
+                      <button
+                        key={`home-${team.name}`}
+                        type="button"
+                        onClick={() => {
+                          setValue("home", team.name);
+                          setValue("homeFlag", team.code);
+                        }}
+                        className="text-[11px] bg-gray-800 hover:bg-gray-700 text-gray-300 px-2 py-0.5 rounded-md border border-gray-700 transition"
+                      >
+                        <img
+                          src={`https://flagcdn.com/w20/${team.code}.png`}
+                          alt={`Bandera de ${team.name}`}
+                          className="w-4 h-3 object-cover rounded-sm inline-block mr-1"
+                        />
+                        {team.name}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {/* ... El bloque de equipo Visitante ... */}
+                <div className="space-y-2">
+                  <span className="text-xs text-cyan-400 font-bold tracking-wide uppercase">
+                    Equipo Visitante
+                  </span>
+                  <div className="flex gap-2">
+                    <input
+                      type="text"
+                      {...register("away")}
+                      placeholder="País Visitante"
+                      className="flex-grow bg-gray-900 border border-gray-700 rounded-xl p-2 text-sm text-white"
+                    />
+                    <input
+                      type="text"
+                      {...register("awayFlag")}
+                      placeholder="Bandera"
+                      className="w-16 bg-gray-900 border border-gray-700 rounded-xl p-2 text-center text-sm text-white"
+                    />
+                  </div>
+                  <div className="flex flex-wrap gap-1.5 pt-1">
+                    {TEAM_PRESETS.map((team) => (
+                      <button
+                        key={`away-${team.name}`}
+                        type="button"
+                        onClick={() => {
+                          setValue("away", team.name);
+                          setValue("awayFlag", team.code);
+                        }}
+                        className="text-[11px] bg-gray-800 hover:bg-gray-700 text-gray-300 px-2 py-0.5 rounded-md border border-gray-700 transition"
+                      >
+                        <img
+                          src={`https://flagcdn.com/w20/${team.code}.png`}
+                          alt={`Bandera de ${team.name}`}
+                          className="w-4 h-3 object-cover rounded-sm inline-block mr-1"
+                        />
+                        {team.name}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex justify-end">
+                <button
+                  type="submit"
+                  disabled={createMatchMutation.isPending}
+                  className="bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs py-2.5 px-6 rounded-xl shadow-md transition flex items-center gap-2 disabled:opacity-50"
+                >
+                  {createMatchMutation.isPending ? (
+                    <>
+                      <Loader2 className="w-4 h-4 animate-spin" /> Guardando...
+                    </>
+                  ) : (
+                    <>
+                      <PlusCircle className="w-4 h-4" /> Crear Partido
+                    </>
+                  )}
+                </button>
+              </div>
+            </form>
           </div>
-        </form>
+        )}
       </div>
+
       {/* LISTADO: INGRESAR RESULTADOS REALES */}
       <div className="bg-gray-850 p-6 rounded-3xl border border-gray-700 shadow-lg">
         <h3 className="text-lg font-bold text-white mb-4">
@@ -399,13 +425,13 @@ export const AdminScreen = () => {
             <p className="text-sm">Sincronizando fixture...</p>
           </div>
         ) : (
-          <div className="space-y-3">
-            {matches.length === 0 ? (
+          <div className="space-y-3 grid grid-cols-1 lg:grid-cols-2 gap-5">
+            {sortedMatches.length === 0 ? (
               <p className="text-sm text-gray-500 text-center py-6">
                 No hay partidos registrados en la base de datos.
               </p>
             ) : (
-              matches.map((match) => {
+              sortedMatches.map((match) => {
                 // 1. Usamos _id directamente, ya que asi lo definimos en la interfaz Match
                 const matchIdentifier = match._id;
 
@@ -423,9 +449,9 @@ export const AdminScreen = () => {
                 return (
                   <div
                     key={matchIdentifier}
-                    className="bg-gray-800 border border-gray-700 rounded-xl p-4 flex flex-col xl:flex-row items-center justify-between gap-4 transition hover:border-gray-600"
+                    className="bg-gray-800 border border-gray-700 rounded-xl p-4 flex flex-col items-center justify-between gap-4 transition hover:border-gray-600"
                   >
-                    <div className="flex flex-col md:items-start text-center md:text-left min-w-[200px]">
+                    <div className="flex justify-between md:items-start text-center md:text-left min-w-[200px]">
                       <span className="text-xs text-emerald-400 font-bold">
                         {/* Mostramos el matchId (ej. 1, 2, 3) visualmente */}
                         ID: {match.matchId} • {match.group}

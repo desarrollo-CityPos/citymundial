@@ -10,7 +10,7 @@ export interface User {
   type: string;
   accessToken: string;
   isAdmin: boolean;
-  predictions: Record<number, { home: number | ""; away: number | "" }>;
+  predictions: Record<string, { home: number | ""; away: number | "" }>;
 }
 
 interface AuthState {
@@ -19,9 +19,12 @@ interface AuthState {
   logout: () => void;
   // 1. Agregamos la firma de la función al contrato del store
   updateUserPredictions: (
-    matchId: number,
+    matchId: string,
     field: "home" | "away",
     value: number | "",
+  ) => void;
+  setPredictions: (
+    predictions: Record<string, { home: number | ""; away: number | "" }>,
   ) => void;
 }
 
@@ -40,14 +43,20 @@ export const useAuthStore = create<AuthState>()(
           // Si no hay usuario logueado, no hacemos nada
           if (!state.currentUser) return state;
 
-          // Extraemos las predicciones actuales (o un objeto vacío si no tiene)
-          const currentPredictions = state.currentUser.predictions || {};
+          // Hacemos una copia profunda (Deep Copy) del estado actual de las predicciones
+          // para no mutar el objeto original accidentalmente
+          const currentPredictions = {
+            ...(state.currentUser.predictions || {}),
+          };
+          console.log("Predicciones", currentPredictions);
+
+          // Extraemos la predicción específica de este partido, o creamos una vacía
           const matchPrediction = currentPredictions[matchId] || {
             home: "",
             away: "",
           };
 
-          // Retornamos el nuevo estado fusionando los datos nuevos con los viejos
+          // Retornamos el nuevo estado asegurándonos de actualizar SOLO el matchId correcto
           return {
             currentUser: {
               ...state.currentUser,
@@ -58,6 +67,18 @@ export const useAuthStore = create<AuthState>()(
                   [field]: value,
                 },
               },
+            },
+          };
+        }),
+
+      // 3. Implementación de la nueva función
+      setPredictions: (predictions) =>
+        set((state) => {
+          if (!state.currentUser) return state;
+          return {
+            currentUser: {
+              ...state.currentUser,
+              predictions: predictions,
             },
           };
         }),

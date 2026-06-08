@@ -2,7 +2,8 @@ import { useState, useEffect } from "react";
 import { useAuthStore } from "@/store/useAuthStore";
 import { useLeaderboard } from "../hooks/useLeaderboard";
 import { useMatches } from "../hooks/useMatches";
-import { Download, Trophy, RefreshCw, Loader2 } from "lucide-react";
+// Importamos el icono Calendar para el diseño de la vista vacía
+import { Download, Trophy, RefreshCw, Loader2, Calendar } from "lucide-react";
 import { toast } from "react-hot-toast";
 
 export const DashboardScreen = () => {
@@ -33,9 +34,10 @@ export const DashboardScreen = () => {
     return () => clearInterval(timer);
   }, [refreshCooldown]);
 
+  // CONTROL DE SEGURIDAD: Si no hay usuario en el store, rompemos el renderizado
   if (!currentUser) return null;
 
-  // Pantalla de carga global inicial
+  // PANTALLA DE CARGA GLOBAL INICIAL
   if (isLoadingLeaderboard || isLoadingMatches) {
     return (
       <div className="flex flex-col items-center justify-center h-64 text-emerald-500">
@@ -46,7 +48,7 @@ export const DashboardScreen = () => {
   }
 
   // 3. BUSCAMOS LAS ESTADISTICAS DEL USUARIO ACTUAL EN LA TABLA
-  // Usamos el mongoId guardado en la sesion para hacer match con el userId del backend
+  // Si la tabla viene vacía por falta de eventos, asignamos valores por defecto a la interfaz
   const myStats = leaderboard.find((u) => u.userId === currentUser.mongoId) || {
     totalPoints: 0,
     aciertos: 0,
@@ -55,18 +57,18 @@ export const DashboardScreen = () => {
     partidosJugados: 0,
   };
 
-  // 4. CALCULOS PARA LA BARRA DE PROGRESO
-  const totalMatchesInTournament = matches.length > 0 ? matches.length : 1; // Evitar division por 0
+  // 4. CALCULOS PARA LA BARRA DE PROGRESO DEL INDIVIDUAL
+  const totalMatchesInTournament = matches.length > 0 ? matches.length : 1;
   const progressPercentage = Math.round(
     (myStats.partidosJugados / totalMatchesInTournament) * 100,
   );
   const displayPercentage = progressPercentage > 100 ? 100 : progressPercentage;
 
-  // 5. MANEJADORES DE ACCIONES
+  // 5. MANEJADORES DE ACCIONES (REFRESCO MANUAL Y EXPORTAR)
   const handleManualRefresh = async () => {
     if (refreshCooldown > 0 || isFetching) return;
     await refetch();
-    setRefreshCooldown(60); // Bloqueamos el boton por 60 segundos
+    setRefreshCooldown(60);
     toast.success("Tabla de posiciones actualizada");
   };
 
@@ -75,7 +77,6 @@ export const DashboardScreen = () => {
     csvContent +=
       "Nombre,Email,Partidos Jugados,Aciertos Exactos,Puntos Totales\n";
 
-    // Ordenamos el array antes de exportar
     const sortedLeaderboard = [...leaderboard].sort(
       (a, b) => b.totalPoints - a.totalPoints,
     );
@@ -97,7 +98,7 @@ export const DashboardScreen = () => {
 
   return (
     <div className="space-y-6">
-      {/* ENCABEZADO CON BOTON DE ACTUALIZACION */}
+      {/* SECCION ENCABEZADO Y CONTROL DE ACTUALIZACION */}
       <div className="flex justify-between items-center">
         <h1 className="text-2xl font-bold text-white">Panel Principal</h1>
         <button
@@ -114,7 +115,7 @@ export const DashboardScreen = () => {
         </button>
       </div>
 
-      {/* RESUMEN DEL EMPLEADO */}
+      {/* SECCION RESUMEN DEL EMPLEADO LOGUEADO */}
       <div className="bg-gradient-to-br from-gray-800 to-gray-900 rounded-3xl p-6 border border-gray-700 shadow-xl relative overflow-hidden">
         <div className="absolute top-0 right-0 bg-teal-500/10 w-64 h-64 rounded-full blur-3xl -z-10"></div>
 
@@ -170,7 +171,7 @@ export const DashboardScreen = () => {
           </div>
         </div>
 
-        {/* Barra de progreso */}
+        {/* COMPONENTE INTERNO: BARRA DE PROGRESO */}
         <div className="mt-6 pt-6 border-t border-gray-700/60">
           <div className="flex justify-between text-xs text-gray-400 mb-2">
             <span>Progreso de tus predicciones</span>
@@ -187,7 +188,7 @@ export const DashboardScreen = () => {
         </div>
       </div>
 
-      {/* ACCESOS RAPIDOS Y RANKING */}
+      {/* SECCION RANKING / LISTADO GLOBAL */}
       <div className="w-full">
         <div className="bg-gray-800 rounded-2xl p-5 border border-gray-700 shadow-lg w-full">
           <div className="flex justify-between items-center mb-4">
@@ -197,73 +198,96 @@ export const DashboardScreen = () => {
             </h3>
           </div>
 
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
-              <thead>
-                <tr className="border-b border-gray-700 text-gray-400 text-xs">
-                  <th className="py-2">Pos.</th>
-                  <th className="py-2">Colaborador</th>
-                  <th className="py-2 text-center">Pronosticos</th>
-                  <th className="py-2 text-right">Puntos Totales</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-gray-700/50">
-                {leaderboard.map((user, idx) => {
-                  // 1. Identificamos si esta iteracion corresponde al usuario logueado
-                  const isCurrentUser = user.userId === currentUser.mongoId;
+          {/* RENDICION CONDICIONAL PRINCIPAL DEL EMPTY STATE COVER */}
+          {leaderboard.length === 0 ? (
+            // Este bloque se dibuja unicamente si no existen predicciones calculadas en la base de datos
+            <div className="flex flex-col items-center justify-center p-10 text-center bg-gray-900/40 rounded-xl border border-gray-750 my-2 space-y-4 relative overflow-hidden">
+              <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 bg-amber-500/5 w-48 h-48 rounded-full blur-3xl -z-10"></div>
 
-                  return (
-                    <tr
-                      key={user.userId}
-                      // 2. Aplicamos la magia del "Sticky" condicionalmente
-                      className={`
-                        transition-colors
-                        ${
-                          isCurrentUser
-                            ? "sticky bottom-0 z-20 bg-emerald-950 border-t-2 border-emerald-500 shadow-[0_-10px_20px_-5px_rgba(16,185,129,0.2)]"
-                            : "bg-transparent hover:bg-gray-800/40"
-                        }
-                      `}
-                    >
-                      <td className="py-3 px-2 font-bold">
-                        {idx === 0
-                          ? "1."
-                          : idx === 1
-                            ? "2."
-                            : idx === 2
-                              ? "3."
-                              : `${idx + 1}.`}
-                      </td>
+              <div className="bg-amber-500/10 p-4 rounded-full border border-amber-500/20 shadow-inner">
+                <Calendar className="w-8 h-8 text-amber-400" />
+              </div>
 
-                      <td className="py-3 px-2">
-                        <span
-                          className={`font-semibold block ${isCurrentUser ? "text-emerald-400" : "text-white"}`}
-                        >
-                          {user.name} {isCurrentUser && "(Tu)"}
-                        </span>
-                        <span className="text-xs text-gray-500 block">
-                          {user.email}
-                        </span>
-                      </td>
+              <div className="max-w-md space-y-1.5">
+                <h4 className="text-base font-bold text-white">
+                  El evento todavia no ha iniciado
+                </h4>
+                <p className="text-xs text-gray-400 leading-relaxed">
+                  Aun no hay puntuaciones calculadas en el sistema. Aprovecha
+                  este tiempo previo al pitazo inicial para armar tu quinela y
+                  asegurar tus pronosticos contra tus colegas.
+                </p>
+              </div>
+            </div>
+          ) : (
+            // Si la base de datos contiene informacion, renderizamos la estructura de tabla normal
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-sm">
+                <thead>
+                  <tr className="border-b border-gray-700 text-gray-400 text-xs">
+                    <th className="py-2">Pos.</th>
+                    <th className="py-2">Colaborador</th>
+                    <th className="py-2 text-center">Pronosticos</th>
+                    <th className="py-2 text-right">Puntos Totales</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-gray-700/50">
+                  {leaderboard.map((user, idx) => {
+                    const isCurrentUser = user.userId === currentUser.mongoId;
 
-                      <td className="py-3 px-2 text-center text-gray-300">
-                        {user.partidosJugados} / {totalMatchesInTournament}
-                      </td>
+                    return (
+                      <tr
+                        key={user.userId}
+                        className={`
+                          transition-colors
+                          ${
+                            isCurrentUser
+                              ? "sticky bottom-0 z-20 bg-emerald-950 border-t-2 border-emerald-500 shadow-[0_-10px_20px_-5px_rgba(16,185,129,0.2)]"
+                              : "bg-transparent hover:bg-gray-800/40"
+                          }
+                        `}
+                      >
+                        <td className="py-3 px-2 font-bold">
+                          {idx === 0
+                            ? "1."
+                            : idx === 1
+                              ? "2."
+                              : idx === 2
+                                ? "3."
+                                : `${idx + 1}.`}
+                        </td>
 
-                      <td className="py-3 px-2 text-right font-extrabold text-amber-300">
-                        {user.totalPoints} pts
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+                        <td className="py-3 px-2">
+                          <span
+                            className={`font-semibold block ${isCurrentUser ? "text-emerald-400" : "text-white"}`}
+                          >
+                            {user.name} {isCurrentUser && "(Tu)"}
+                          </span>
+                          <span className="text-xs text-gray-500 block">
+                            {user.email}
+                          </span>
+                        </td>
+
+                        <td className="py-3 px-2 text-center text-gray-300">
+                          {user.partidosJugados} / {totalMatchesInTournament}
+                        </td>
+
+                        <td className="py-3 px-2 text-right font-extrabold text-amber-300">
+                          {user.totalPoints} pts
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
         </div>
       </div>
 
-      {/* BANNER INFORMATIVO */}
-      {currentUser.isAdmin && (
+      {/* BANNER INFORMATIVO (RECURSOS HUMANOS) */}
+      {/* Ocultamos el boton de exportar tambien si no hay informacion real para procesar */}
+      {currentUser.isAdmin && leaderboard.length > 0 && (
         <div className="bg-gradient-to-r from-teal-900/60 to-gray-800 rounded-2xl p-6 border border-teal-800 flex flex-col md:flex-row justify-between items-center gap-4">
           <div>
             <h4 className="font-bold text-white text-base">
