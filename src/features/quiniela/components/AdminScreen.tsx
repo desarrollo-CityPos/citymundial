@@ -125,13 +125,16 @@ export const AdminScreen = () => {
   // Clonamos el arreglo original y lo ordenamos alfabéticamente por grupo,
   // y como criterio secundario, por fecha.
   const sortedMatches = [...matches].sort((a, b) => {
-    const groupComparison = a.group.localeCompare(b.group);
-
-    // Si son del mismo grupo, los ordenamos por fecha para mantener la cronología
+    const groupComparison = a.date.localeCompare(b.date);
+    // Si las fechas son iguales, ordenamos por hora
     if (groupComparison === 0) {
-      return a.date.localeCompare(b.date);
+      const timeA = a.time || "";
+      const timeB = b.time || "";
+      const timeComparison = timeA.localeCompare(timeB);
+      // Si la hora es igual, desempate por grupo
+      if (timeComparison === 0) return a.group.localeCompare(b.group);
+      return timeComparison;
     }
-
     return groupComparison;
   });
 

@@ -22,6 +22,7 @@ export const PredictionsScreen = () => {
   // 2. ESTADOS DE FILTROS Y BUSQUEDA
   const [searchTerm, setSearchTerm] = useState("");
   const [selectedGroupFilter, setSelectedGroupFilter] = useState("Todos");
+  const [sortBy, setSortBy] = useState<"group" | "date">("date");
 
   // 3. ESTADO BORRADOR (DRAFT STATE)
   // Aqui guardamos los cambios temporales antes de mandarlos al backend.
@@ -102,7 +103,7 @@ export const PredictionsScreen = () => {
   ).sort((a, b) => a.localeCompare(b));
   const groups = ["Todos", ...uniqueSortedGroups];
 
-  // 2. Filtramos los partidos y aplicamos el ordenamiento
+  // 2. Filtramos los partidos y aplicamos el ordenamiento dinámico
   const filteredMatches = matches
     .filter((match) => {
       const matchesGroup =
@@ -113,15 +114,29 @@ export const PredictionsScreen = () => {
       return matchesGroup && matchesSearch;
     })
     .sort((a, b) => {
-      // Ordenamos alfabéticamente por el nombre del grupo (Ej. Grupo A -> Grupo B)
-      const groupComparison = a.group.localeCompare(b.group);
-
-      // Orden secundario (Opcional): Si son del mismo grupo, los ordenamos por fecha/ID
-      if (groupComparison === 0) {
-        return a.date.localeCompare(b.date);
+      // MODO 1: ORDENAR POR FECHA
+      if (sortBy === "date") {
+        const dateComparison = a.date.localeCompare(b.date);
+        // Si las fechas son iguales, ordenamos por hora
+        if (dateComparison === 0) {
+          const timeA = a.time || "";
+          const timeB = b.time || "";
+          const timeComparison = timeA.localeCompare(timeB);
+          // Si la hora es igual, desempate por grupo
+          if (timeComparison === 0) return a.group.localeCompare(b.group);
+          return timeComparison;
+        }
+        return dateComparison;
       }
 
-      return groupComparison;
+      // MODO 2: ORDENAR POR GRUPO (Comportamiento original)
+      else {
+        const groupComparison = a.group.localeCompare(b.group);
+        if (groupComparison === 0) {
+          return a.date.localeCompare(b.date);
+        }
+        return groupComparison;
+      }
     });
 
   // MANEJADOR DE ACTUALIZACION MANUAL (BOTON RECARGAR)
@@ -250,6 +265,17 @@ export const PredictionsScreen = () => {
             <Search className="w-3.5 h-3.5 text-gray-500 absolute left-2.5 top-2.5" />
           </div>
 
+          {/* NUEVO: SELECTOR DE ORDENAMIENTO */}
+          <select
+            value={sortBy}
+            onChange={(e) => setSortBy(e.target.value as "group" | "date")}
+            className="bg-gray-800 border border-gray-700 rounded-lg py-1.5 px-3 text-xs text-white focus:outline-none focus:ring-2 focus:ring-emerald-500 cursor-pointer"
+          >
+            <option value="group">Ordenar por Grupo</option>
+            <option value="date">Ordenar por Fecha</option>
+          </select>
+
+          {/* SELECTOR DE FILTRO DE GRUPOS EXISTENTE */}
           <select
             value={selectedGroupFilter}
             onChange={(e) => setSelectedGroupFilter(e.target.value)}
@@ -279,7 +305,7 @@ export const PredictionsScreen = () => {
             ? new Date() >= new Date(match.kickoffAt)
             : false;
           const isLocked = isPlayed || hasStarted;
-          if (hasStarted) {
+          if (hasStarted && !isPlayed) {
             console.log("Hora actual:", new Date());
             console.log(
               "Hora de inicio del partido:",
