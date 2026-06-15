@@ -279,7 +279,9 @@ export const PredictionsScreen = () => {
             ? new Date() >= new Date(match.kickoffAt)
             : false;
           const isLocked = isPlayed || hasStarted;
-
+          console.log('Hora actual:', new Date());
+          console.log('Hora de inicio del partido:', new Date(match.kickoffAt));
+          
           // Calculamos los puntos en base a la informacion confirmada (Zustand), no del borrador
           const confirmedPred = currentUser.predictions[match._id] || {
             home: "",
